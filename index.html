@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Editor | Claude Skill</title>
+<meta name="claude:search" content="The site of the Video Editor skill for Claude: what it does, how to install it, and a tool where you upload a video and see it as an editing timeline with layers: frames, cuts, motion and sound, plus graphic layers that Claude can detect. Clips can be edited and the timeline saved as an image or JSON. Hebrew interface, dark video-editor look.">
+<style>
+:root{--bg:#121317;--panel:#1c1e24;--line:#30333c;--text:#eef0f4;--dim:#989ca8;--accent:#ffb020}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;padding:16px;max-width:1100px;margin-inline:auto}
+h1{font-size:22px;margin:0 0 12px}
+button,.btn,input{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+button,.btn{cursor:pointer}
+button.main{background:var(--accent);color:#1a1200;border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:28px 12px;text-align:center;cursor:pointer}
+#drop.over{border-color:var(--accent)}
+#drop input{position:absolute;opacity:0;width:1px;height:1px}
+#video{display:block;width:100%;max-height:46vh;background:#000;border-radius:10px}
+#status{color:var(--dim);min-height:1.5em}
+</style>
+<style>
+.hero{text-align:center;padding:36px 8px 24px;border-radius:22px;background:radial-gradient(60% 70% at 30% 0,#4a3a9a66,transparent),radial-gradient(60% 70% at 80% 30%,#b85d2244,transparent)}
+.hero h1{font-size:clamp(34px,8vw,60px);line-height:1.1;direction:ltr}.hero p{color:var(--dim)}
+.nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.nav a{color:var(--text);text-decoration:none;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:8px 16px}
+.nav a:first-child{background:var(--accent);color:#1a1200;font-weight:700;border-color:var(--accent)}
+section{padding-top:36px;scroll-margin-top:12px}h2{font-size:24px;margin:0 0 12px}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}.card b{display:block}.card span{color:var(--dim)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b0b0d;border:1px solid var(--line);border-radius:10px;padding:14px}
+footer{padding:32px 0;color:var(--dim)}a{color:var(--accent)}
+</style>
+<header class="hero"><h1>Video Editor</h1><p>סקיל ל-Claude שעורך סרטונים. מעלים סרטון, כותבים מה רוצים, ומקבלים קובץ ערוך.</p>
+<nav class="nav"><a href="#install">התקנה</a><a href="#does">מה הוא עושה</a><a href="#timeline">ציר זמן</a><a href="#example">דוגמה</a></nav></header>
+<section id="does"><h2>מה הוא עושה</h2><div class="cards">
+<div class="card"><b>✂️ חיתוך שקטים</b><span>מוריד את ההפסקות ומקצר את הסרטון.</span></div>
+<div class="card"><b>📱 9:16</b><span>מתאים לטיקטוק, Reels ו-Shorts, עם רקע מטושטש או חיתוך.</span></div>
+<div class="card"><b>🔊 סאונד</b><span>מאזן את העוצמה.</span></div>
+<div class="card"><b>💬 כתוביות בעברית</b><span>תמלול אוטומטי כשיש גישה לרשת, או קובץ SRT.</span></div>
+<div class="card"><b>🎞️ ציר זמן לשכבות</b><span>מפרק סרטון ומראה מה קורה בכל שכבה.</span></div></div></section>
+<section id="timeline"><h2>נסו: ציר זמן לסרטון</h2>
+<label id="drop"><input id="file" type="file" accept="video/*"><b>בחר סרטון</b> או גרור לכאן<br><small>עד 5 דקות. הקובץ נשאר במכשיר. רק בזיהוי שכבות עם Claude נשלחים פריימים.</small></label>
+<video id="video" controls playsinline muted hidden></video>
+<div id="status" role="status"></div>
+<div class="row" id="tools" hidden>
+<button class="main" id="ai" hidden>זהה שכבות עם Claude</button>
+<button id="add">+ קליפ בזמן הנוכחי</button>
+<button id="zout" aria-label="הקטן">−</button><button id="zin" aria-label="הגדל">+</button>
+<button id="png" hidden>שמור תמונה</button>
+<button id="json" hidden>שמור JSON</button>
+<label class="btn">טען JSON<input id="load" type="file" accept=".json,application/json" hidden></label>
+</div>
+<style>
+#tl{direction:ltr;overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+#inner{position:relative;min-width:100%}
+.track{display:flex;border-bottom:1px solid var(--line)}
+.name{position:sticky;left:0;z-index:3;width:104px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:4px 8px;font-size:13px;display:flex;align-items:center;direction:rtl;overflow:hidden}
+.lane{position:relative;flex:1;height:44px;cursor:pointer}
+.clip{position:absolute;top:5px;bottom:5px;border-radius:6px;padding:0 4px;border:0;color:#fff;font-size:12px;overflow:hidden;white-space:nowrap;min-width:5px;text-align:center}
+.clip.sel{outline:2px solid #fff}
+.tick{position:absolute;top:4px;font-size:11px;color:var(--dim)}
+#head{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);z-index:2;pointer-events:none;left:104px}
+.lane img,.lane canvas{position:absolute;inset:0;width:100%;height:100%}
+.lane img{width:auto;object-fit:cover}
+</style>
+<div id="tl" hidden><div id="inner"><div id="tracks"></div><div id="head"></div></div></div>
+<style>#edit{background:var(--panel);border-radius:10px;padding:10px}#edit input{width:100%}#edit label{flex:1 1 110px;font-size:12px;color:var(--dim)}</style>
+<form id="edit" class="row" hidden>
+<label>שכבה<input id="eLayer" required></label>
+<label>תיאור<input id="eLabel"></label>
+<label>התחלה (שנ')<input id="eStart" type="number" step="0.01" min="0" required></label>
+<label>סוף (שנ')<input id="eEnd" type="number" step="0.01" min="0" required></label>
+<button class="main">שמור</button><button type="button" id="del">מחק</button><button type="button" id="close">סגור</button>
+</form>
+<p><small style="color:var(--dim)">פריימים, חיתוכים, תנועה וסאונד נמדדים מהקובץ. שכבות גרפיות ש-Claude מזהה הן הערכה, כי ב-MP4 כל השכבות מאוחדות.</small></p>
+</section>
+<section id="example"><h2>דוגמה: אנימציית לייק והרשמה (3.3 שניות)</h2><div class="card" style="overflow-x:auto"><div id="ex" style="direction:ltr"></div></div></section>
+<section id="install"><h2>התקנה</h2><p>שולחים ל-Claude את ההודעה:</p>
+<pre id="msg">תתקין לי את הסקיל Video Editor מהקישור https://github.com/sg3r3seg/Video-editor-skiil-cloude
+תארוז אותו כסקיל בשם video-editor ותציג לי אותו לשמירה.</pre><button class="main" id="copy" type="button">העתקת ההודעה</button>
+<p>ב-Claude Code מעתיקים את הקבצים לתיקייה <code dir="ltr">~/.claude/skills/video-editor</code>.</p></section>
+<footer><a href="https://github.com/sg3r3seg/Video-editor-skiil-cloude">הקוד ב-GitHub</a></footer>
+<script>
+[['סאונד',[[.76,.82],[1.26,1.34],[1.76,2.19]]],['סמן',[[.4,2.5,'שלוש לחיצות']]],['פעמון',[[.1,1.7,'אפור'],[1.7,2.7,'צהוב']]],['הרשמה',[[.1,1.25,'הירשמו'],[1.3,2.7,'נרשמת ✓']]],['לייק',[[.1,.8,'אפור'],[.8,2.7,'כחול']]],['כרטיס',[[.1,2.9,'קופץ ויוצא']]],['רקע',[[0,3.29,'מסך ירוק']]]].forEach(([n,cl],i)=>{
+  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;margin:3px 0';
+  const name=document.createElement('span');name.textContent=n;name.style.cssText='width:64px;flex:none;font-size:13px';
+  const lane=document.createElement('span');lane.style.cssText='position:relative;flex:1;height:30px';
+  cl.forEach(([s,e,l])=>{const c=document.createElement('span');c.textContent=l||'';c.style.cssText=`position:absolute;top:0;bottom:0;left:${s/3.29*100}%;width:calc(${(e-s)/3.29*100}% - 2px);background:${['#3f7d4f','#4a6fd4','#2f8f8f','#c4475f','#9a7610','#7d57c1','#b85d22'][i]};border-radius:6px;font-size:12px;line-height:30px;text-align:center;overflow:hidden;white-space:nowrap;direction:rtl`;lane.append(c)});
+  row.append(name,lane);document.getElementById('ex').append(row)});
+document.getElementById('copy').onclick=async e=>{const m=document.getElementById('msg');try{await navigator.clipboard.writeText(m.textContent);e.target.textContent='הועתק'}catch(x){getSelection().selectAllChildren(m);e.target.textContent='סומן, עכשיו להעתיק'}};
+</script>
+<script>
+const $=id=>document.getElementById(id), video=$('video');
+const COLORS=['#4a6fd4','#c4475f','#2f8f8f','#9a7610','#7d57c1','#b85d22','#3f7d4f'];
+const NAME=104;
+let dur=0,name='video',zoom=1,thumbs=[],motion=[],cuts=[],sound=[],peaks=[],layers=[],sel=null,job=0,sample=null,downloads=null,busy=false;
+const status=t=>$('status').textContent=t;
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const once=(t,ev)=>new Promise((ok,no)=>{const done=f=>x=>{clearTimeout(timer);t.removeEventListener(ev,a);t.removeEventListener('error',b);f(x)};const a=done(ok),b=done(()=>no(new Error('video')));const timer=setTimeout(b,15000);t.addEventListener(ev,a);t.addEventListener('error',b)});
+
+async function open(file){
+  const my=++job;
+  layers=[];thumbs=[];motion=[];cuts=[];sound=[];peaks=[];sel=null;zoom=1;$('edit').hidden=true;$('tl').hidden=true;$('tools').hidden=true;
+  name=file.name.replace(/\.[^.]+$/,'');
+  if(video.src)URL.revokeObjectURL(video.src);
+  status('טוען…');
+  try{
+    const loaded=once(video,'loadeddata');video.src=URL.createObjectURL(file);video.hidden=false;video.load();await loaded;
+    dur=video.duration;
+    if(!isFinite(dur)||dur>300){status('הסרטון ארוך מ-5 דקות או שאורכו לא ידוע. חתוך קטע ונסה שוב.');return}
+    await scan(my);if(my!==job)return;
+    await audio(file);if(my!==job)return;
+    video.currentTime=0;$('tools').hidden=false;$('tl').hidden=false;render();
+    status(`${dur.toFixed(2)} שניות · ${cuts.length} חיתוכים · ${sound.length} קטעי סאונד`);
+  }catch(e){if(my===job)status('הדפדפן לא הצליח לקרוא את הסרטון. נסה MP4 (H.264) או WebM.')}
+}
+
+async function scan(my){
+  const n=Math.min(300,Math.max(10,Math.ceil(dur*10)));
+  const small=el('canvas');small.width=64;small.height=64;const sg=small.getContext('2d',{willReadFrequently:true});
+  const big=el('canvas');big.width=240;big.height=Math.round(240*video.videoHeight/video.videoWidth)||135;const bg=big.getContext('2d');
+  let prev=null;
+  for(let i=0;i<n;i++){
+    const t=Math.min(dur-.01,i*dur/n);
+    const seeked=once(video,'seeked');video.currentTime=t;await seeked;
+    if(my!==job)return;
+    bg.drawImage(video,0,0,big.width,big.height);sg.drawImage(video,0,0,64,64);
+    const d=sg.getImageData(0,0,64,64).data;let diff=0;
+    if(prev){for(let p=0;p<d.length;p+=4)diff+=Math.abs(d[p]-prev[p])+Math.abs(d[p+1]-prev[p+1])+Math.abs(d[p+2]-prev[p+2]);diff/=64*64*765}
+    prev=d;motion.push(diff);
+    if(diff>.18&&(!cuts.length||t-cuts[cuts.length-1]>.3))cuts.push(t);
+    thumbs.push({t,url:big.toDataURL('image/jpeg',.7)});
+    if(i%5===0)status(`מנתח פריימים… ${Math.round(i/n*100)}%`);
+  }
+}
+
+async function audio(file){
+  status('מנתח סאונד…');
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const buf=await ctx.decodeAudioData(await file.arrayBuffer());ctx.close();
+    const step=Math.round(buf.sampleRate*.02),chans=[...Array(buf.numberOfChannels).keys()].map(c=>buf.getChannelData(c));
+    for(let i=0;i<buf.length;i+=step){let m=0;for(const c of chans)for(let j=i;j<Math.min(i+step,c.length);j++)m=Math.max(m,Math.abs(c[j]));peaks.push(m)}
+    let start=null,last=0;
+    peaks.forEach((v,i)=>{const t=i*.02;if(v>.018){if(start===null)start=t;last=t+.02}else if(start!==null&&t-last>.25){sound.push([start,last]);start=null}});
+    if(start!==null)sound.push([start,last]);
+  }catch(e){peaks=[]}
+}
+
+const pct=t=>Math.max(0,Math.min(100,t/dur*100))+'%';
+function track(title){const r=el('div','track'),lane=el('div','lane');r.append(el('div','name',title),lane);$('tracks').append(r);return lane}
+function clip(lane,s,e,label,color){const b=el('button','clip',label);b.type='button';b.style.left=pct(s);b.style.width=pct(e-s);b.style.background=color;b.title=`${label} ${s.toFixed(2)}–${e.toFixed(2)}`;lane.append(b);return b}
+function graph(lane,values,color){const c=el('canvas');c.width=1200;c.height=44;const g=c.getContext('2d');g.fillStyle=color;const max=Math.max(.001,...values);
+  for(let x=0;x<1200;x+=3){const a=Math.floor(x/1200*values.length),b=Math.max(a+1,Math.floor((x+3)/1200*values.length));const h=Math.max(...values.slice(a,b),0)/max*40;g.fillRect(x,22-h/2,2,Math.max(1,h))}lane.append(c)}
+const width=()=>Math.max($('tl').clientWidth,500)*zoom;
+
+function render(){
+  $('inner').style.width=width()+'px';$('tracks').textContent='';
+  const ruler=track('זמן');ruler.style.height='24px';
+  const step=[.25,.5,1,2,5,10,30,60].find(s=>dur/s<=10*zoom)||60;
+  for(let t=0;t<dur;t+=step){const s=el('span','tick',+t.toFixed(2)+'s');s.style.left=pct(t);ruler.append(s)}
+  const v=track('וידאו'),count=Math.max(1,Math.floor((width()-NAME)/48));
+  for(let i=0;i<count&&thumbs.length;i++){const img=el('img');img.alt='';img.src=thumbs[Math.floor(i/count*thumbs.length)].url;img.style.left=i/count*100+'%';img.style.width=100/count+'%';v.append(img)}
+  const c=track('חיתוכים'),edges=[0,...cuts,dur];
+  edges.slice(0,-1).forEach((s,i)=>clip(c,s,edges[i+1],`שוט ${i+1}`,i%2?'#4b5060':'#5d6374'));
+  graph(track('תנועה'),motion,'#ffb020');
+  const a=track(peaks.length?'סאונד':'אין סאונד');if(peaks.length)graph(a,peaks,'#54c47b');
+  if(sound.length){const s=track('קטעי סאונד');sound.forEach(x=>clip(s,x[0],x[1],'','#3f7d4f'))}
+  layers.forEach((l,i)=>{const lane=track(l.name);l.clips.forEach(k=>{const b=clip(lane,k.start,k.end,k.label,COLORS[i%COLORS.length]);if(sel&&sel.clip===k)b.classList.add('sel');b.onclick=ev=>{ev.stopPropagation();video.currentTime=k.start;edit(l,k)}})});
+  $('png').hidden=$('json').hidden=!downloads;
+  head();
+}
+function head(){if(dur)$('head').style.left=NAME+($('inner').clientWidth-NAME)*Math.min(1,video.currentTime/dur)+'px'}
+(function loop(){head();requestAnimationFrame(loop)})();
+$('tracks').addEventListener('click',e=>{const lane=e.target.closest('.lane');if(!lane)return;const r=lane.getBoundingClientRect();video.currentTime=Math.max(0,Math.min(dur,(e.clientX-r.left)/r.width*dur))});
+
+function edit(layer,k){sel={layer,clip:k};$('edit').hidden=false;$('eLayer').value=layer?layer.name:'';$('eLabel').value=k.label;$('eStart').value=k.start.toFixed(2);$('eEnd').value=k.end.toFixed(2);render()}
+function remove(){if(sel&&sel.layer){sel.layer.clips.splice(sel.layer.clips.indexOf(sel.clip),1);layers=layers.filter(l=>l.clips.length)}}
+function closeEdit(){sel=null;$('edit').hidden=true;render()}
+$('add').onclick=()=>{const s=Math.min(video.currentTime,dur-.1);edit(null,{start:s,end:Math.min(dur,s+1),label:''});$('eLayer').focus()};
+$('edit').onsubmit=e=>{e.preventDefault();const n=$('eLayer').value.trim(),s=+$('eStart').value,end=Math.min(dur,+$('eEnd').value);
+  if(!n||!(end>s)){status('צריך שם שכבה, וסוף שגדול מההתחלה.');return}
+  remove();let l=layers.find(x=>x.name===n);if(!l)layers.push(l={name:n,clips:[]});l.clips.push({start:s,end,label:$('eLabel').value});closeEdit()};
+$('del').onclick=()=>{remove();closeEdit()};$('close').onclick=closeEdit;
+
+function clean(data){
+  return (Array.isArray(data&&data.layers)?data.layers:[]).slice(0,20).map(l=>({name:String(l.name||'שכבה').slice(0,40),
+    clips:(Array.isArray(l.clips)?l.clips:[]).map(k=>({start:Math.max(0,+k.start),end:Math.min(dur,+k.end),label:String(k.label||'').slice(0,60)})).filter(k=>k.end>k.start)})).filter(l=>l.clips.length);
+}
+
+async function sheets(count){
+  const out=[],total=Math.min(thumbs.length,count*24),pick=[...Array(total).keys()].map(i=>thumbs[Math.floor(i*thumbs.length/total)]);
+  for(let s=0;s<pick.length;s+=24){
+    const part=pick.slice(s,s+24),first=new Image();first.src=part[0].url;await first.decode();
+    const k=Math.min(1,240/first.height),w=Math.round(first.width*k),h=Math.round(first.height*k);
+    const c=el('canvas');c.width=w*4;c.height=h*Math.ceil(part.length/4);const g=c.getContext('2d');g.font='bold 14px sans-serif';
+    for(let i=0;i<part.length;i++){const im=new Image();im.src=part[i].url;await im.decode();const x=i%4*w,y=Math.floor(i/4)*h;g.drawImage(im,x,y,w,h);g.fillStyle='#000';g.fillRect(x,y,56,18);g.fillStyle='#fff';g.fillText(part[i].t.toFixed(2),x+4,y+14)}
+    out.push(await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85)));
+  }
+  return out;
+}
+$('ai').onclick=async()=>{
+  if(busy||!thumbs.length)return;busy=true;$('ai').disabled=true;const my=job;
+  status('Claude בודק את הפריימים. זה יכול לקחת דקה…');
+  try{
+    const lim=await sample.limits();
+    const images=await sheets(Math.max(1,Math.min(3,(lim.images&&lim.images.maxCount)||1)));
+    const data=await sample.json(`The images are contact sheets of sampled frames from one video, in order, each frame stamped with its time in seconds. Duration: ${dur.toFixed(2)}s. Reconstruct the editing layers a video editor would have used: background, footage, graphics, text, buttons, cursor, transitions, etc. One layer per element that changes independently; one clip per state or animation. Do not include audio. Write names and labels in Hebrew. Reply with JSON only: {"layers":[{"name":"...","clips":[{"start":0,"end":1,"label":"..."}]}]}`,{images,modelTier:'default'});
+    if(my!==job)return;
+    const found=clean(data);
+    if(!found.length)status('לא זוהו שכבות. נסה שוב.');else{layers=found;closeEdit();status(`זוהו ${found.length} שכבות. אפשר ללחוץ על קליפ כדי לתקן אותו.`)}
+  }catch(e){if(e.code==='not_granted'){$('ai').hidden=true;status('אין הרשאה להשתמש ב-Claude. אפשר להוסיף שכבות ידנית.')}else status(e.code==='rate_limited'?'יותר מדי בקשות. נסה שוב מאוחר יותר.':'הזיהוי נכשל. נסה שוב.')}
+  finally{busy=false;$('ai').disabled=false}
+};
+
+const save=async(filename,data)=>{try{await downloads.save({filename,data})}catch(e){status('הקובץ לא נשמר.')}};
+$('json').onclick=()=>save(name+'-timeline.json',JSON.stringify({duration:dur,title:name,layers},null,2));
+$('png').onclick=()=>{
+  const rows=[['חיתוכים',[0,...cuts].map((s,i,a)=>({start:s,end:a[i+1]||dur,label:'שוט '+(i+1)}))],['סאונד',sound.map(x=>({start:x[0],end:x[1],label:''}))],...layers.map(l=>[l.name,l.clips])];
+  const c=el('canvas');c.width=1600;c.height=60+rows.length*60;const g=c.getContext('2d');g.fillStyle='#121317';g.fillRect(0,0,c.width,c.height);g.direction='rtl';g.textBaseline='middle';
+  const x=t=>220+t/dur*1350;g.font='18px sans-serif';g.textAlign='center';g.fillStyle='#989ca8';for(let i=0;i<=10;i++)g.fillText((dur*i/10).toFixed(1)+'s',x(dur*i/10),30);
+  rows.forEach((r,i)=>{const y=60+i*60;g.fillStyle='#eef0f4';g.textAlign='right';g.fillText(r[0],205,y+28,190);g.textAlign='center';
+    r[1].forEach(k=>{const w=Math.max(6,x(k.end)-x(k.start)-2);g.fillStyle=COLORS[i%COLORS.length];g.fillRect(x(k.start),y+6,w,46);if(k.label&&w>30){g.fillStyle='#fff';g.fillText(k.label,x(k.start)+w/2,y+29,w-8)}})});
+  c.toBlob(b=>save(name+'-timeline.png',b));
+};
+$('load').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const found=clean(JSON.parse(await f.text()));if(!found.length)throw 0;layers=found;closeEdit();status('השכבות נטענו.')}catch(x){status('קובץ JSON לא מתאים.')}};
+$('zin').onclick=()=>{zoom=Math.min(8,zoom*1.5);render()};$('zout').onclick=()=>{zoom=Math.max(1,zoom/1.5);render()};
+$('file').onchange=e=>e.target.files[0]&&open(e.target.files[0]);
+['dragover','dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.toggle('over',ev==='dragover');if(ev==='drop'&&e.dataTransfer.files[0])open(e.dataTransfer.files[0])}));
+if(window.claude&&claude.use){
+  claude.use('sample').then(async s=>{if(s&&(await s.limits()).images){sample=s;$('ai').hidden=false}}).catch(()=>{});
+  claude.use('downloads').then(d=>{downloads=d;if(dur&&!$('tl').hidden)render()});
+}
+</script>
+</body>
+</html>
